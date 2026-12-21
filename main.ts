@@ -12,6 +12,58 @@
 // Deterministic: no wall clock, no randomness, no I/O.
 // Two runs over the same replay therefore log identical orders,
 // which the replay harness requires byte for byte.
+//
+// Strategy notes, in the order the bot applies them:
+//
+// 1. Tape building. Every trade lands in a 60-slot bucket for its
+//    mint. A bucket keeps buy SOL, sell SOL, and the set of buyer
+//    wallets (capped at 60 names so one hot mint cannot grow the
+//    map without bound). Fourteen buckets are retained, which is
+//    a little over fourteen minutes of flow at Solana slot times;
+//    older buckets are dropped as new ones arrive. The real SOL
+//    reserve of the last 36 trades is kept as a trail, and the
+//    first and latest virtual quotes give a rough run-up measure
+//    since the curve was first seen.
+//
+// 2. Creator guard. The CreateEvent names the creator wallet. If
+//    that wallet ever sells, the mint is marked dumped and is
+//    never entered or probed again: a creator exit is the clearest
+//    rug signal the tape offers, and no flow score overrides it.
+//
+// 3. Entry score. The last three buckets are the recent window;
+//    the four before them are the baseline. An entry needs at
+//    least 0.9 SOL of total recent flow, at least ten distinct
+//    buyer wallets, buys making up 68% or more of recent flow,
+//    and recent buying at least 95% of the baseline window, so
+//    flow is accelerating rather than merely present. The reserve
+//    trail must show at least 6% growth end to end, and the quote
+//    must not already be up more than 200% from first sight,
+//    which keeps the bot out of late vertical moves. The score
+//    blends acceleration, reserve growth, wallet breadth, and
+//    buy share, then penalises run-up beyond 90%.
+//
+// 4. Entry choice. Among curves with 4 to 48 SOL of real reserve
+//    (deep enough to exit, young enough to move), at least 24
+//    trades seen, and a trade within the last 18 slots, the bot
+//    takes the single best score. Entries are spaced 220 slots
+//    apart, capped at 22 for the window, and sized at 0.10 SOL
+//    or 90% of the curve's max buy, whichever is smaller, with a
+//    0.025 SOL minimum so dust entries never happen.
+//
+// 5. Probes. The guardrail wants round trips on at least 20
+//    distinct coins. Probes are 0.011 SOL buys on the deepest
+//    active curve not yet touched, spaced 150 slots apart, held
+//    at most 36 slots, and stopped once 25 mints are covered.
+//    They cost a little in fees and slippage and buy eligibility.
+//
+// 6. Loss floor. Realised PnL is cash plus open cost minus the
+//    starting capital. Below -0.22 SOL realised, no new entries
+//    open: only a net-positive finish earns a paid place, so
+//    protecting a small loss beats gambling it into a big one.
+//
+// 7. Bans. After any exit the mint is banned for 850 slots, so
+//    the bot cannot immediately re-enter the move it just left
+//    and pay the spread twice for the same idea.
 
 import { runBot, type Batch, type BotState, type OrderInput } from './vendor/makefun-bot.ts';
 
@@ -198,6 +250,14 @@ function chooseProbe(state: BotState, slot: number): string | null {
   return winner;
 }
 
+// Exits are valued at what the curve would actually pay for the
+// whole position, not at the marginal quote, so the ratio below
+// already includes the price impact of selling everything at
+// once. The best ratio seen is remembered per ticket: once a
+// position has been up 7%, giving back 3.5 points from the peak
+// closes it, which locks in most of a fast move without waiting
+// for the full 13% target. Probes age out after 36 slots and
+// real entries after 560, so nothing rides into the close.
 function exitOrders(state: BotState, slot: number, cap: number): OrderInput[] {
   const orders: OrderInput[] = [];
   for (const [mint, position] of state.positions) {
