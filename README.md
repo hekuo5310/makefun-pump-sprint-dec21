@@ -6,6 +6,8 @@ My entry for the make.fun bounty **Bucket Flow, Tighter Trail** (u-bryanphan-pum
 
 > 60-slot bucket flow momentum, 0.10 SOL entries, tight trailing stop, loss floor.
 
+Entries need accelerating buy flow across three buckets against the four before them, at least ten buyer wallets, a rising real SOL reserve, and no creator dump. Exits are mechanical: +13% target, -5% cut, a trailing stop once up 7%, or a 560-slot age limit. A realised-loss floor stops new entries, since only net-positive PnL earns a paid place; small probes on deep curves cover the distinct-mints guardrail.
+
 **Referral:** [make.fun/r/71xd5hep](https://make.fun/r/71xd5hep) (code `71xd5hep`)
 
 ---

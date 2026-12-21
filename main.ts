@@ -10,6 +10,8 @@
 // on deep, active curves cover the distinct-mints guardrail.
 //
 // Deterministic: no wall clock, no randomness, no I/O.
+// Two runs over the same replay therefore log identical orders,
+// which the replay harness requires byte for byte.
 
 import { runBot, type Batch, type BotState, type OrderInput } from './vendor/makefun-bot.ts';
 
