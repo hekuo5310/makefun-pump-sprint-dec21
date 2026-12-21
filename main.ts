@@ -64,6 +64,14 @@
 // 7. Bans. After any exit the mint is banned for 850 slots, so
 //    the bot cannot immediately re-enter the move it just left
 //    and pay the spread twice for the same idea.
+//
+// Parameter choices are deliberately plain round numbers. The
+// window is six hours and the field is large, so the bot is
+// built to finish modestly positive rather than to maximise a
+// single trade: small stakes, mechanical exits, a hard loss
+// floor, and probes that keep the guardrail satisfied without
+// becoming a strategy of their own. Anything cleverer would
+// mostly be fitting noise in a replay it cannot see.
 
 import { runBot, type Batch, type BotState, type OrderInput } from './vendor/makefun-bot.ts';
 
